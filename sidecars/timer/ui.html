@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>起身活动提醒</title>
+  <script src="/preload.js"></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --sr-bg: var(--background, #f8fafc);
+      --sr-fg: var(--foreground, #0f172a);
+      --sr-card: var(--card, rgba(148, 163, 184, 0.08));
+      --sr-border: var(--border, rgba(148, 163, 184, 0.24));
+      --sr-muted: var(--muted-foreground, #64748b);
+      --sr-accent: #10b981;
+      --sr-accent-strong: #059669;
+      --sr-accent-soft: rgba(16, 185, 129, 0.14);
+      --sr-warn: #f59e0b;
+      --sr-warn-soft: rgba(245, 158, 11, 0.14);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --sr-bg: var(--background, #121316);
+        --sr-fg: var(--foreground, #f1f5f9);
+        --sr-card: var(--card, rgba(255, 255, 255, 0.04));
+        --sr-border: var(--border, rgba(255, 255, 255, 0.12));
+        --sr-muted: var(--muted-foreground, #94a3b8);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      padding: 14px;
+      background: var(--sr-bg);
+      color: var(--sr-fg);
+      font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    }
+
+    .wrap {
+      max-width: 420px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #10b981, #0d9488);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      border: 1px solid var(--sr-border);
+      background: var(--sr-card);
+      color: var(--sr-muted);
+    }
+
+    .pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--sr-accent);
+    }
+
+    .pill[data-state="paused"] .dot { background: var(--sr-warn); }
+    .pill[data-state="away"] .dot { background: #6366f1; }
+    .pill[data-state="due"] {
+      background: var(--sr-accent-soft);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: var(--sr-accent);
+    }
+
+    .banner {
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      background: var(--sr-accent-soft);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .banner-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      color: var(--sr-accent);
+      font-size: 13px;
+    }
+
+    .banner-text {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .card {
+      border: 1px solid var(--sr-border);
+      background: var(--sr-card);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .ring-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 0;
+    }
+
+    .ring-box {
+      position: relative;
+      width: 156px;
+      height: 156px;
+    }
+
+    .ring-svg {
+      width: 156px;
+      height: 156px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-track {
+      fill: none;
+      stroke: var(--sr-border);
+      stroke-width: 8;
+    }
+
+    .ring-fill {
+      fill: none;
+      stroke: var(--sr-accent);
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.45s ease;
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .time-text {
+      font-size: 32px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .sub-text {
+      font-size: 11.5px;
+      color: var(--sr-muted);
+      margin-top: 4px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .stat-box {
+      border: 1px solid var(--sr-border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 16px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--sr-muted);
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--sr-border);
+      background: transparent;
+      color: var(--sr-fg);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: rgba(148, 163, 184, 0.12);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    button.primary {
+      grid-column: 1 / -1;
+      background: var(--sr-accent);
+      border-color: var(--sr-accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--sr-accent-strong);
+      border-color: var(--sr-accent-strong);
+    }
+
+    button.ghost-sm {
+      padding: 3px 8px;
+      font-size: 11.5px;
+      border-radius: 7px;
+      color: var(--sr-muted);
+    }
+
+    .tip-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--sr-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .tip-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .tip-detail {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--sr-muted);
+      line-height: 1.55;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      flex: 1;
+      min-width: 58px;
+      text-align: center;
+    }
+
+    .chip.active {
+      background: var(--sr-accent-soft);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: var(--sr-accent);
+      font-weight: 600;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .field-label {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .field-label strong {
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .field-label span {
+      font-size: 11px;
+      color: var(--sr-muted);
+    }
+
+    select, input[type="number"] {
+      background: var(--sr-bg);
+      color: var(--sr-fg);
+      border: 1px solid var(--sr-border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font: inherit;
+      font-size: 12px;
+    }
+
+    input[type="number"] {
+      width: 72px;
+      text-align: center;
+    }
+
+    .switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: var(--sr-border);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.18s ease;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.18s ease;
+    }
+
+    .switch input:checked + .slider {
+      background: var(--sr-accent);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(16px);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--sr-border);
+    }
+
+    .toast-msg {
+      font-size: 12px;
+      color: var(--sr-accent);
+      text-align: center;
+      min-height: 18px;
+    }
+
+    .error-msg {
+      font-size: 11.5px;
+      color: #ef4444;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="title-group">
+        <div class="title-icon" aria-hidden="true">⏱</div>
+        <h1>起身活动提醒</h1>
+      </div>
+      <div class="pill" id="statusPill" data-state="running">
+        <span class="dot"></span>
+        <span id="statusText">计时中</span>
+      </div>
+    </div>
+
+    <div class="banner" id="dueBanner" hidden>
+      <div class="banner-head">
+        <span>该起身活动一下啦</span>
+        <button class="ghost-sm" id="dismissBannerBtn" type="button">关闭</button>
+      </div>
+      <p class="banner-text" id="bannerText">站起来走动 1–2 分钟、喝口水、远眺放松双眼吧！</p>
+    </div>
+
+    <div class="error-msg" id="errorBox" hidden></div>
+
+    <section class="card">
+      <div class="ring-wrap">
+        <div class="ring-box">
+          <svg class="ring-svg" viewBox="0 0 156 156" aria-hidden="true">
+            <circle class="ring-track" cx="78" cy="78" r="68"></circle>
+            <circle class="ring-fill" id="ringFill" cx="78" cy="78" r="68" stroke-dasharray="427.26" stroke-dashoffset="0"></circle>
+          </svg>
+          <div class="ring-center">
+            <div class="time-text" id="timeDisplay">30:00</div>
+            <div class="sub-text" id="nextClockDisplay">下次提醒 --:--</div>
+          </div>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-num" id="completedToday">0</div>
+            <div class="stat-label">今日已活动</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="remindedToday">0</div>
+            <div class="stat-label">今日已提醒</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-grid">
+        <button class="primary" id="ackBtn" type="button">我已起身活动（重置计时）</button>
+        <button id="snoozeBtn" type="button">推迟 5 分钟</button>
+        <button id="togglePauseBtn" type="button">暂停计时</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="tip-head">
+        <span class="section-title">本次放松建议</span>
+        <button class="ghost-sm" id="nextTipBtn" type="button">换一个</button>
+      </div>
+      <p class="tip-title" id="tipTitle">起身走动 + 喝口水</p>
+      <p class="tip-detail" id="tipDetail">离开椅子站起来走动 1–2 分钟，顺便补充半杯温水。</p>
+    </section>
+
+    <section class="card">
+      <span class="section-title">提醒设置</span>
+
+      <div class="chip-row" id="intervalChips">
+        <button class="chip" data-min="15" type="button">15 分</button>
+        <button class="chip" data-min="30" type="button">30 分</button>
+        <button class="chip" data-min="45" type="button">45 分</button>
+        <button class="chip" data-min="60" type="button">60 分</button>
+      </div>
+
+      <div class="field-row">
+        <div class="field-label">
+          <strong>自定义间隔（分钟）</strong>
+          <span>支持 1–180 分钟</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input id="customMinInput" type="number" min="1" max="180" value="30" />
+          <button id="applyMinBtn" type="button">应用</button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field-row">
+        <div class="field-label">
+          <strong>桌面提醒方式</strong>
+          <span>默认使用 Windows 原生通知</span>
+        </div>
+        <select id="channelSelect">
+          <option value="toast">Windows 系统通知</option>
+          <option value="popup">桌面右下角浮窗</option>
+          <option value="both">系统通知 + 浮窗</option>
+          <option value="chat_only">仅对话内提醒</option>
+        </select>
+      </div>
+
+      <div class="field-row">
+        <div class="field-label">
+          <strong>提醒提示音</strong>
+          <span>触发桌面通知时播放轻提示音</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="soundToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="field-row">
+        <div class="field-label">
+          <strong>对话内温和提醒</strong>
+          <span>到点后在对话区显示提示（不占模型上下文）</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="inChatToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="field-row">
+        <div class="field-label">
+          <strong>离席自动重置</strong>
+          <span>离开电脑 ≥ 5 分钟则暂缓，回来后重新计时</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="idleToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="divider"></div>
+
+      <button id="testBtn" type="button">立即测试一次提醒</button>
+      <div class="toast-msg" id="feedbackMsg"></div>
+    </section>
+  </div>
+
+  <script>
+    const CIRCUMFERENCE = 2 * Math.PI * 68;
+    const apiFetch = (url, opts) =>
+      window.sidecar && typeof window.sidecar.fetch === 'function'
+        ? window.sidecar.fetch(url, opts)
+        : fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
+
+    const el = (id) => document.getElementById(id);
+    let latestSnap = null;
+    let feedbackTimer = null;
+
+    function showFeedback(text) {
+      el('feedbackMsg').textContent = text;
+      clearTimeout(feedbackTimer);
+      feedbackTimer = setTimeout(() => {
+        el('feedbackMsg').textContent = '';
+      }, 3000);
+    }
+
+    function render(snap) {
+      latestSnap = snap;
+      const { status, remainingFormatted, nextReminderClock, progress, activeBanner, currentTip, settings, stats, lastError } = snap;
+
+      const pill = el('statusPill');
+      const statusText = el('statusText');
+      if (activeBanner) {
+        pill.dataset.state = 'due';
+        statusText.textContent = '该活动啦';
+      } else if (status === 'paused') {
+        pill.dataset.state = 'paused';
+        statusText.textContent = '已暂停';
+      } else if (status === 'away') {
+        pill.dataset.state = 'away';
+        statusText.textContent = '离席暂候';
+      } else {
+        pill.dataset.state = 'running';
+        statusText.textContent = '计时中';
+      }
+
+      el('dueBanner').hidden = !activeBanner;
+      if (activeBanner && currentTip) {
+        el('bannerText').textContent = `建议动作：${currentTip.title}（${currentTip.duration}）— ${currentTip.detail}`;
+      }
+
+      el('errorBox').hidden = !lastError;
+      if (lastError) {
+        el('errorBox').textContent = `最近提醒异常：${lastError}`;
+      }
+
+      el('timeDisplay').textContent = status === 'away' ? '已离席' : remainingFormatted;
+      if (status === 'paused') {
+        el('nextClockDisplay').textContent = '已暂停，点击下方继续';
+      } else if (status === 'away') {
+        el('nextClockDisplay').textContent = '检测到离开电脑，回来后自动重计';
+      } else {
+        el('nextClockDisplay').textContent = `下次提醒 ${nextReminderClock}`;
+      }
+
+      const offset = CIRCUMFERENCE * (1 - Math.max(0, Math.min(1, progress)));
+      el('ringFill').style.strokeDashoffset = String(offset.toFixed(2));
+
+      el('completedToday').textContent = String(stats.completedToday ?? 0);
+      el('remindedToday').textContent = String(stats.remindedToday ?? 0);
+
+      el('snoozeBtn').textContent = `推迟 ${settings.snoozeMinutes} 分钟`;
+      el('togglePauseBtn').textContent = status === 'paused' ? '继续计时' : '暂停计时';
+
+      if (currentTip) {
+        el('tipTitle').textContent = `${currentTip.title} · ${currentTip.duration}`;
+        el('tipDetail').textContent = currentTip.detail;
+      }
+
+      document.querySelectorAll('#intervalChips .chip').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.min) === settings.intervalMinutes);
+      });
+
+      if (document.activeElement !== el('customMinInput')) {
+        el('customMinInput').value = String(settings.intervalMinutes);
+      }
+      el('channelSelect').value = settings.notifyChannel;
+      el('soundToggle').checked = Boolean(settings.sound);
+      el('inChatToggle').checked = Boolean(settings.inChatReminder);
+      el('idleToggle').checked = Boolean(settings.smartIdleReset);
+
+      if (window.sidecar?.ui?.setTabTitle) {
+        if (activeBanner) {
+          window.sidecar.ui.setTabTitle('起身提醒 · 该活动啦');
+        } else if (status === 'paused') {
+          window.sidecar.ui.setTabTitle('起身提醒 · 已暂停');
+        } else if (status === 'away') {
+          window.sidecar.ui.setTabTitle('起身提醒 · 离席');
+        } else {
+          const mins = Math.max(1, Math.ceil((snap.remainingMs || 0) / 60000));
+          window.sidecar.ui.setTabTitle(`起身提醒 · ${mins}m`);
+        }
+      }
+    }
+
+    async function refresh() {
+      try {
+        const res = await apiFetch('/api/status', { method: 'GET' });
+        if (!res.ok) return;
+        const data = await res.json();
+        render(data);
+      } catch {}
+    }
+
+    async function sendAction(action, payload = {}, feedback = '') {
+      try {
+        const res = await apiFetch('/api/action', {
+          method: 'POST',
+          body: JSON.stringify({ action, payload }),
+        });
+        const data = await res.json();
+        if (data?.snapshot) render(data.snapshot);
+        if (feedback) showFeedback(feedback);
+        return data;
+      } catch (err) {
+        showFeedback('操作失败，请重试');
+        return null;
+      }
+    }
+
+    async function updateSettings(patch, feedback = '设置已保存') {
+      try {
+        const res = await apiFetch('/api/settings', {
+          method: 'POST',
+          body: JSON.stringify(patch),
+        });
+        const data = await res.json();
+        if (data?.snapshot) render(data.snapshot);
+        if (feedback) showFeedback(feedback);
+      } catch {
+        showFeedback('保存设置失败');
+      }
+    }
+
+    el('ackBtn').addEventListener('click', () => sendAction('ack', {}, '太棒了！已记录活动并重新计时'));
+    el('snoozeBtn').addEventListener('click', () => sendAction('snooze', {}, '已推迟提醒'));
+    el('togglePauseBtn').addEventListener('click', () => {
+      const paused = latestSnap?.status === 'paused';
+      sendAction(paused ? 'resume' : 'pause', {}, paused ? '已恢复计时' : '已暂停提醒');
+    });
+    el('nextTipBtn').addEventListener('click', () => sendAction('next-tip'));
+    el('dismissBannerBtn').addEventListener('click', () => sendAction('dismiss-banner'));
+
+    document.querySelectorAll('#intervalChips .chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mins = Number(btn.dataset.min);
+        updateSettings({ intervalMinutes: mins }, `已设置为每 ${mins} 分钟提醒`);
+      });
+    });
+
+    el('applyMinBtn').addEventListener('click', () => {
+      const mins = Math.max(1, Math.min(180, Math.round(Number(el('customMinInput').value) || 30)));
+      updateSettings({ intervalMinutes: mins }, `已设置为每 ${mins} 分钟提醒`);
+    });
+
+    el('channelSelect').addEventListener('change', (e) => {
+      updateSettings({ notifyChannel: e.target.value }, '已切换提醒方式');
+    });
+
+    el('soundToggle').addEventListener('change', (e) => {
+      updateSettings({ sound: e.target.checked }, e.target.checked ? '已开启提示音' : '已静音');
+    });
+
+    el('inChatToggle').addEventListener('change', (e) => {
+      updateSettings({ inChatReminder: e.target.checked }, '已更新对话内提醒设置');
+    });
+
+    el('idleToggle').addEventListener('change', (e) => {
+      updateSettings({ smartIdleReset: e.target.checked }, '已更新离席检测设置');
+    });
+
+    el('testBtn').addEventListener('click', async () => {
+      const btn = el('testBtn');
+      btn.disabled = true;
+      btn.textContent = '正在发送测试提醒…';
+      try {
+        const res = await sendAction('test', {}, '');
+        showFeedback(res?.ok ? '测试提醒已发送！' : '提醒发送未完成，请检查系统通知权限');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '立即测试一次提醒';
+      }
+    });
+
+    refresh();
+    setInterval(refresh, 1000);
+  </script>
+</body>
+</html>

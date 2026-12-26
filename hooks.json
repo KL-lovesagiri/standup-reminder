@@ -1,0 +1,11 @@
+{
+  "standup-reminder-hook": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./scripts/activity-hook.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}

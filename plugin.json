@@ -1,0 +1,21 @@
+{
+  "name": "standup-reminder",
+  "displayName": "起身活动提醒",
+  "version": "1.0.0",
+  "description": "在使用 Antigravity 期间每隔半小时自动提醒你起身活动与放松双眼，提供侧边栏倒计时面板、Windows 系统通知、可选桌面浮窗以及对话内温和提醒。",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "KL-lovesagiri",
+    "url": "https://github.com/KL-lovesagiri"
+  },
+  "homepage": "https://github.com/KL-lovesagiri/standup-reminder",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KL-lovesagiri/standup-reminder"
+  },
+  "suggestedPrompts": [
+    "查看距离下次起身活动提醒还有多久",
+    "把起身活动提醒间隔改成 45 分钟",
+    "暂停起身活动提醒，或者立即测试一次提醒"
+  ]
+}

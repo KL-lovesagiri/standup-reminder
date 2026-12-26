@@ -1,0 +1,24 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "env": {
+    "NODE_USE_ENV_PROXY": "0"
+  },
+  "restart_policy": "always",
+  "display_name": "起身提醒",
+  "description": "在使用 Antigravity 期间每隔 30 分钟提醒你起身活动，提供侧边栏倒计时控制面板、Windows 通知与离席自动重置。",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  },
+  "ui_config": {
+    "display_name": "起身提醒",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "起身提醒"
+      }
+    ]
+  }
+}
