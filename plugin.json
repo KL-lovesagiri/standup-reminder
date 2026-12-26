@@ -1,4 +1,5 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "standup-reminder",
   "displayName": "起身活动提醒",
   "version": "1.0.0",
@@ -9,10 +10,17 @@
     "url": "https://github.com/KL-lovesagiri"
   },
   "homepage": "https://github.com/KL-lovesagiri/standup-reminder",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/KL-lovesagiri/standup-reminder"
-  },
+  "repository": "https://github.com/KL-lovesagiri/standup-reminder",
+  "license": "MIT",
+  "keywords": [
+    "standup",
+    "reminder",
+    "health",
+    "break",
+    "stretch",
+    "timer",
+    "productivity"
+  ],
   "suggestedPrompts": [
     "查看距离下次起身活动提醒还有多久",
     "把起身活动提醒间隔改成 45 分钟",
